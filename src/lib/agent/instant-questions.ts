@@ -15,5 +15,6 @@ export const INSTANT_QUESTIONS = {
   suggest_budgets: "What should our budgets be?",
   uncategorised: "What can't Runway categorise?",
   runway_cost: "Which subscriptions cost us the most runway?",
+  hire_cost: "What would a $10,000/month hire cost us?",
 } as const;
 export type InstantQuestion = keyof typeof INSTANT_QUESTIONS;

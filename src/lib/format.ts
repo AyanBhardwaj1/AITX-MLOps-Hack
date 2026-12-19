@@ -1,4 +1,5 @@
 import type { Cents } from "./types";
+import type { HireRunwayCost } from "./finance/hiring";
 import { RUNWAY_COST_CAP_DAYS, type RunwayCost } from "./finance/runway";
 
 /**
@@ -77,4 +78,15 @@ export function percentText(rate: number, signed = false): string {
   const fixed = (rate * 100).toFixed(1);
   const shown = /^-0\.0$/.test(fixed) ? "0.0" : fixed;
   return `${signed && Number(shown) > 0 ? "+" : ""}${shown}%`;
+}
+
+/** The runway a hire costs, in words: "1 month and 9 days", "20 days", or why it costs none. */
+export function describeHireRunwayCost(cost: HireRunwayCost): string {
+  if (cost.kind === "after_runout") return "none: the cash runs out before they'd start";
+  if (cost.kind === "starts_burning") return "you'd stop being cash-flow positive";
+  if (cost.kind === "still_positive") return "none: you'd still be cash-flow positive";
+  if (cost.days === 0) return "less than a day";
+  const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+  const parts = [cost.months > 0 ? plural(cost.months, "month") : "", cost.extraDays > 0 ? plural(cost.extraDays, "day") : ""].filter(Boolean);
+  return parts.join(" and ");
 }

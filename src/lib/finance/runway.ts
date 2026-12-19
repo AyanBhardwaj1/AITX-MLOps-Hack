@@ -48,7 +48,8 @@ export function countsTowardBurn(t: EnrichedTxn): boolean {
   return t.status === "posted" && t.type !== "transfer" && t.vendor.category !== "transfer";
 }
 
-function runwayFrom(cashCents: Cents, netBurnCents: Cents): number {
+/** Months the cash lasts at a net burn; never negative, and unlimited when not burning. */
+export function runwayFrom(cashCents: Cents, netBurnCents: Cents): number {
   // Cash already below zero (a card balance counted in) is no runway, not a negative one.
   return netBurnCents > 0 ? Math.max(0, cashCents / netBurnCents) : Number.POSITIVE_INFINITY;
 }

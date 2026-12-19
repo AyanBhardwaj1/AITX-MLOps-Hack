@@ -5,7 +5,7 @@ import { formatCents, formatDollars, formatSignedDollars } from "../money";
 import type { Analysis } from "../pipeline";
 import type { RunwayCost } from "../finance/runway";
 import { INSTANT_QUESTIONS, type InstantQuestion } from "./instant-questions";
-import { get1099Prep, getMoneyIn, getRecurringRunwayCost, getSuggestedBudgets, getUncategorised, getBudgets, getBurnBridge, getChanges, getCommitted, getPeopleSpend, getFinancialSnapshot, getForecast, getUpcomingRenewals, listFindings, planToTarget, runScenario } from "./tools";
+import { getHireCost, get1099Prep, getMoneyIn, getRecurringRunwayCost, getSuggestedBudgets, getUncategorised, getBudgets, getBurnBridge, getChanges, getCommitted, getPeopleSpend, getFinancialSnapshot, getForecast, getUpcomingRenewals, listFindings, planToTarget, runScenario } from "./tools";
 
 /**
  * "Instant answers": Copilot's suggested questions answered without a language model, by calling
@@ -362,6 +362,34 @@ function committedAnswer(a: Analysis): InstantAnswer {
   };
 }
 
+/** The example the suggested question asks about: a $10,000/month salary, typical overhead, starting next month. */
+const EXAMPLE_HIRE = { monthlySalaryCents: 10_000_00, overheadPct: 20, startMonth: 1 } as const;
+
+function hireCostAnswer(a: Analysis): InstantAnswer {
+  const h = getHireCost(a, EXAMPLE_HIRE);
+  const allIn = `${formatDollars(h.monthlyCostCents)}/month`;
+  const head = `A $10,000/month salary with ${EXAMPLE_HIRE.overheadPct}% for payroll taxes and benefits is **${allIn}** all in. Starting next month, it costs **${h.runwayCostText}** of runway.`;
+  const dates =
+    h.runwayCost.kind === "days"
+      ? `Cash runs out around **${h.zeroCashDateAfter ? formatDate(h.zeroCashDateAfter) : "no date"}** instead of ${h.zeroCashDateBefore ? formatDate(h.zeroCashDateBefore) : "no date"}.`
+      : h.runwayCost.kind === "starts_burning"
+        ? `With them, cash would start running down and run out around **${h.zeroCashDateAfter ? formatDate(h.zeroCashDateAfter) : "no date"}**.`
+        : "";
+  const alive =
+    h.defaultAlive.before === h.defaultAlive.after
+      ? h.defaultAlive.after
+        ? "You'd still be **default alive**: on the revenue trend, you reach profitability before the cash runs out."
+        : "You're **not default alive** either way: on the revenue trend, the cash runs out before profitability."
+      : h.defaultAlive.after
+        ? "With them you'd become **default alive**."
+        : "**This hire would end default alive**: on the revenue trend, the cash would run out before profitability.";
+  return {
+    question: INSTANT_QUESTIONS.hire_cost,
+    tools: ["get_hire_cost"],
+    text: [head, dates, alive, "Try your own role, salary and start date in the **hiring planner** on the dashboard."].filter(Boolean).join("\n\n"),
+  };
+}
+
 const ANSWERS: Record<InstantQuestion, (a: Analysis, dismissed: ReadonlySet<string>, budgets: InstantBudgets) => InstantAnswer> = {
   target_14: target14,
   pay_twice: payTwice,
@@ -378,6 +406,7 @@ const ANSWERS: Record<InstantQuestion, (a: Analysis, dismissed: ReadonlySet<stri
   suggest_budgets: suggestBudgetsAnswer,
   uncategorised: uncategorisedAnswer,
   runway_cost: runwayCostAnswer,
+  hire_cost: hireCostAnswer,
 };
 
 /** `dismissed`: finding ids the person said no to, never recommended. `budgets`: this data source's own (null: it has none at all). */

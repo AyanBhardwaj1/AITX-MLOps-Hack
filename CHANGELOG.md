@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased: Hiring planner
+
+- **What does this hire cost?** A new card under Plans, also on the demo: enter a role, a monthly
+  salary, taxes and benefits (20% to start with) and a start month. It shows the runway the hire
+  costs in months and days at today's burn, the new date the cash runs out, and whether you're
+  still default alive on your revenue trend. The maths is the same as "runway it costs" and the
+  Plan ahead projection, in integer cents, with no AI in it.
+- **Copilot** answers "What would a $10,000/month hire cost us?" without AI, and with AI on it can
+  price any salary and start date (a new get_hire_cost tool).
+
 ## 2026-11-07: Steadier at scale, kinder to keyboards
 
 ### Fixed

@@ -25,3 +25,22 @@ describe("Copilot's runway-cost tool", () => {
     expect(description).not.toContain("runwayDays");
   });
 });
+
+describe("get_hire_cost", () => {
+  it("prices a hire on the demo company with the same numbers the planner shows", async () => {
+    const { getHireCost } = await import("@/lib/agent/tools");
+    const { hireCost } = await import("@/lib/finance/hiring");
+    const { monthlyHistory } = await import("@/lib/finance/history");
+    const plan = { monthlySalaryCents: 10_000_00, overheadPct: 20, startMonth: 1 };
+    const out = getHireCost(a, plan);
+    const direct = hireCost({ snapshot: a.snapshot, history: monthlyHistory(a.txns, a.asOf, 12), plan });
+    expect(out.monthlyCostCents).toBe(12_000_00);
+    expect(out.runwayCost).toEqual(direct.cost);
+    expect(out.runwayCostText).toMatch(/^\d+ (months?|days?)/);
+    expect(out.defaultAlive).toEqual(direct.defaultAlive);
+    expect(out.zeroCashDateBefore).toBe(direct.runway.beforeDate);
+    expect(out.zeroCashDateAfter).toBe(direct.runway.afterDate);
+    // Months to one decimal, as the dashboard rounds them; never NaN or Infinity in the JSON.
+    expect(JSON.stringify(out)).not.toMatch(/NaN|Infinity/);
+  });
+});

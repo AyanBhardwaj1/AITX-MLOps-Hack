@@ -6,7 +6,8 @@ import { upcomingRenewals } from "../finance/renewals";
 import { describeGrowth, projectScenario, scenarioOptions } from "../finance/scenario";
 import { detectChanges } from "../insights/changes";
 import { goalSeek, simulateSavings, stressRunway, countsTowardBurn, inBurnPeriod, runwayCostOf, type RunwayCost } from "../finance/runway";
-import { describeRunwayCost, shownGainMonths } from "../format";
+import { describeHireRunwayCost, describeRunwayCost, shownGainMonths } from "../format";
+import { hireCost, MAX_HIRE_START_MONTH } from "../finance/hiring";
 import type { Analysis } from "../pipeline";
 import { CATEGORIES, type Finding } from "../types";
 import { budgetStatus, runwayWithinBudgets, type Budget, suggestBudgets } from "../finance/budgets";
@@ -278,6 +279,32 @@ export function getRecurringRunwayCost(a: Analysis) {
     .sort((x, y) => y.monthlyCostCents - x.monthlyCostCents)
     .slice(0, RUNWAY_COST_LISTED)
     .map((s) => ({ vendorName: s.vendorName, category: s.category, cadence: s.cadence, monthlyCents: s.monthlyCostCents, ...runwayCostFields(runwayCostOf(a.snapshot, s.monthlyCostCents)) }));
+}
+
+export const hireCostInput = z.object({
+  monthlySalaryCents: z.number().int().min(0).max(10_000_000_00).describe("Gross monthly salary in integer cents"),
+  overheadPct: z.number().int().min(0).max(100).default(20).describe("Payroll taxes, benefits etc. as a whole percentage of salary (default 20)"),
+  startMonth: z.number().int().min(0).max(MAX_HIRE_START_MONTH).default(0).describe("Months from today until they start (0 = now)"),
+});
+/**
+ * What one hire costs in runway at today's burn (as the headline runway counts it), the run-out date
+ * with and without, and whether the company is still default alive. The same maths as the
+ * dashboard's hiring planner.
+ */
+export function getHireCost(a: Analysis, input: z.input<typeof hireCostInput>) {
+  const plan = hireCostInput.parse(input);
+  const c = hireCost({ snapshot: a.snapshot, history: monthlyHistory(a.txns, a.asOf, FORECAST_HISTORY_MONTHS), plan });
+  return {
+    monthlyCostCents: c.monthlyCostCents,
+    runwayCost: c.cost,
+    /** The cost in words, as the planner shows it: quote it as written. */
+    runwayCostText: describeHireRunwayCost(c.cost),
+    runwayMonthsBefore: round1(c.runway.beforeMonths),
+    runwayMonthsAfter: round1(c.runway.afterMonths),
+    zeroCashDateBefore: c.runway.beforeDate,
+    zeroCashDateAfter: c.runway.afterDate,
+    defaultAlive: c.defaultAlive,
+  };
 }
 
 export const uncategorisedInput = z.object({});

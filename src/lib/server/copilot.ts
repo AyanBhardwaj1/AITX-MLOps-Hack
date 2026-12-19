@@ -20,6 +20,8 @@ import {
   uncategorisedInput,
   getUncategorised,
   recurringRunwayCostInput,
+  hireCostInput,
+  getHireCost,
   getRecurringRunwayCost,
   changesInput,
   getChanges,
@@ -60,6 +62,7 @@ const INSTRUCTIONS = `You are Runway Copilot, a CFO assistant for an early-stage
 - Prefer the fewest, lowest-risk cuts. Never suggest cutting payroll or rent unless the user asks.
 - When asked to reach a runway target, call plan_to_target. If detected waste is not enough, say how much more must be cut per month and suggest where to look using get_financial_snapshot's category breakdown.
 - For "how long do we really have" questions, use get_runway_forecast and explain the range: it follows the last 6 months' burn trend and its noise, held real outcomes about 7-8 times in 10 in backtests, and cannot foresee one-off shocks (a lost customer, a big bill); use plan_scenario for planned changes. Mention big upcoming renewals from get_upcoming_renewals when relevant.
+- For "what does a hire cost us" questions, call get_hire_cost with the salary (and overhead and start month if given) and quote runwayCostText and the dates.
 - For hiring, fundraising or "are we default alive" questions, call plan_scenario (with the what-ifs) and report the verdict, break-even month and growth needed.
 - For "what changed" or "anything I should know" questions, call get_recent_changes.
 - For "what's going out soon" or "what's due this month" questions, call get_committed_spend.
@@ -172,6 +175,12 @@ export function createCopilot(
           "A starting monthly budget per spending category: its average over the last full months the data covers (up to 3; months), rounded up to the next $100 (byCategory, integer cents). null before a full month of data.",
         inputSchema: suggestBudgetsInput,
         execute: async () => getSuggestedBudgets(a),
+      }),
+      get_hire_cost: tool({
+        description:
+          "What one hire costs: monthlySalaryCents (integer cents), overheadPct (default 20) and startMonth (months from today, default 0). Returns monthlyCostCents all-in, runwayCost ({kind:\"days\",days,months,extraDays}, \"after_runout\", \"starts_burning\" or \"still_positive\"), runwayCostText (quote it as written), runway in months and the run-out date before and after (null = no end), and defaultAlive {before, after}.",
+        inputSchema: hireCostInput,
+        execute: async (input) => getHireCost(a, input),
       }),
       get_recurring_runway_cost: tool({
         description:

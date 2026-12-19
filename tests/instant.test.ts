@@ -250,3 +250,17 @@ describe("the runway-target answer when nothing burns", () => {
     expect(text).not.toMatch(/-\$0\b/);
   });
 });
+
+describe("the hire-cost answer", () => {
+  it("prices a $10,000/month hire with overhead, starting next month, from the planner's numbers", async () => {
+    const { getHireCost } = await import("@/lib/agent/tools");
+    const ans = instantAnswer(a, "hire_cost");
+    const out = getHireCost(a, { monthlySalaryCents: 10_000_00, overheadPct: 20, startMonth: 1 });
+    expect(ans.tools).toEqual(["get_hire_cost"]);
+    expect(ans.text).toContain("$12,000/month");
+    expect(ans.text).toContain(out.runwayCostText);
+    expect(ans.text).toMatch(/default alive/i);
+    expect(ans.text).toMatch(/hiring planner/i);
+    expect(ans.text).not.toMatch(/NaN|undefined|Infinity/);
+  });
+});

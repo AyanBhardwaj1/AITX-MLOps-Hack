@@ -73,6 +73,21 @@ await suite("accounts", async ({ browser, step }) => {
     const wide = await a.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
     assert.equal(wide[0], wide[1], `page ${wide[0]}px wide at ${wide[1]}px`);
     await a.setViewportSize({ width: 1280, height: 720 });
+    // The hiring planner: a $10,000/month hire with 20% overhead from next month, priced in runway
+    // (the same figures Copilot's instant answer quotes); a bad salary is tied to its field.
+    const hiring = a.getByRole("region", { name: "Hiring planner" });
+    await hiring.getByText("$12,000/month all in", { exact: false }).waitFor();
+    await hiring.getByText(/^\d+ (months?|days?)( and \d+ days?)?$/).waitFor();
+    await hiring.getByText(/^(Still yes|Yes, with this hire|Not any more|No, with or without)$/).waitFor();
+    await hiring.getByLabel("Role (optional)").fill("Senior engineer");
+    await hiring.getByText("Senior engineer costs $12,000/month all in.").waitFor();
+    const salaryField = hiring.getByLabel("Monthly salary ($)");
+    await salaryField.fill("lots");
+    assert.equal(await salaryField.getAttribute("aria-invalid"), "true");
+    assert.match(await a.locator(`#${await salaryField.getAttribute("aria-describedby")}`).innerText(), /monthly salary in dollars/);
+    await salaryField.fill("10,000");
+    await hiring.getByLabel("Starts").selectOption("0");
+    await hiring.getByText("Senior engineer costs $12,000/month all in.").waitFor();
     // Each recurring charge says how many days of runway it costs.
     const recurring = a.getByRole("region", { name: "Recurring charges" });
     await recurring.getByRole("columnheader", { name: "Runway it costs" }).waitFor();
