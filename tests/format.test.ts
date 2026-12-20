@@ -109,3 +109,13 @@ describe("describeHireRunwayCost", () => {
     expect(describeHireRunwayCost({ kind: "still_positive" })).toBe("none: you'd still be cash-flow positive");
   });
 });
+
+describe("describeHireRunwayCost: wording from review", () => {
+  it("says 'about N months' instead of 'N months and 30 days', and names the capped and run-out cases", async () => {
+    const { describeHireRunwayCost } = await import("@/lib/format");
+    expect(describeHireRunwayCost({ kind: "days", days: 60, months: 1, extraDays: 30 })).toBe("about 2 months");
+    expect(describeHireRunwayCost({ kind: "days", days: 91, months: 2, extraDays: 30 })).toBe("about 3 months");
+    expect(describeHireRunwayCost({ kind: "over" })).toBe("over 5 years");
+    expect(describeHireRunwayCost({ kind: "already_out" })).toBe("none: the cash has already run out");
+  });
+});

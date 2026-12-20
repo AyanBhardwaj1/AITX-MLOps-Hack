@@ -13,6 +13,14 @@ const START_OPTIONS = [0, 1, 2, 3, 4, 5, 6, 9, 12, 18, MAX_HIRE_START_MONTH];
 const startLabel = (m: number) => (m === 0 ? "Now" : `In ${m} month${m === 1 ? "" : "s"}`);
 const months = (n: number) => (Number.isFinite(n) ? n.toFixed(1) : "no end");
 
+/** The run-out date without the hire, for comparison, or why there's nothing to compare. */
+function beforeNote(r: ReturnType<typeof hireCost>): string {
+  if (r.cost.kind === "after_runout" || r.cost.kind === "already_out") return "The same as without the hire: they'd start after the cash is gone.";
+  if (!Number.isFinite(r.runway.beforeMonths)) return "Today it doesn't run out.";
+  if (!r.runway.beforeDate) return "Today it's over a century away.";
+  return `Instead of ${formatDate(r.runway.beforeDate)}: ${months(r.runway.afterMonths)} months, not ${months(r.runway.beforeMonths)}.`;
+}
+
 /**
  * "What does this hire cost us?": a role, a salary and a start date, priced in runway at today's
  * burn (as the headline runway counts it), with the new run-out date and whether the company is
@@ -27,7 +35,9 @@ export function HireCostCard({ snapshot, history }: { snapshot: Snapshot; histor
 
   const salaryCents = parseDollarsToCents(salary);
   const salaryOk = salaryCents !== null && salaryCents > 0 && salaryCents <= MAX_SALARY_CENTS;
-  const overheadPct = /^\d{1,3}$/.test(overhead.trim()) ? Number(overhead.trim()) : NaN;
+  // "20" or "20%".
+  const overheadText = overhead.trim().replace(/\s*%$/, "");
+  const overheadPct = /^\d{1,3}$/.test(overheadText) ? Number(overheadText) : NaN;
   const overheadOk = Number.isInteger(overheadPct) && overheadPct >= 0 && overheadPct <= 100;
 
   const result = useMemo(
@@ -85,34 +95,35 @@ export function HireCostCard({ snapshot, history }: { snapshot: Snapshot; histor
           </select>
         </label>
       </form>
-      <div className="px-5 pb-4 pt-3 text-sm" role="status" aria-live="polite">
-        {!salaryOk && (
-          <p id={`${id}-salary-error`} className="text-warn">
-            Enter the monthly salary in dollars, like 12,500.
-          </p>
-        )}
-        {salaryOk && !overheadOk && (
-          <p id={`${id}-overhead-error`} className="text-warn">
-            Enter taxes and benefits as a whole percentage from 0 to 100.
-          </p>
-        )}
+      <div className="px-5 pb-4 pt-3 text-sm">
+        {/* Only the errors are announced: the results change with every keystroke. */}
+        <div role="status" aria-live="polite">
+          {!salaryOk && (
+            <p id={`${id}-salary-error`} className="text-warn">
+              Enter the monthly salary in dollars, like 12,500.
+            </p>
+          )}
+          {!overheadOk && (
+            <p id={`${id}-overhead-error`} className="text-warn">
+              Enter taxes and benefits as a whole percentage from 0 to 100.
+            </p>
+          )}
+        </div>
         {result && (
           <dl className="grid gap-3 sm:grid-cols-3">
             <div>
               <dt className="text-xs text-muted">Runway it costs</dt>
               <dd className="mt-0.5 font-semibold">{describeHireRunwayCost(result.cost)}</dd>
-              <dd className="text-xs text-muted">
+              <dd className="min-w-0 text-xs text-muted [overflow-wrap:anywhere]">
                 {who} costs {formatDollars(result.monthlyCostCents)}/month all in.
               </dd>
             </div>
             <div>
               <dt className="text-xs text-muted">Cash runs out</dt>
-              <dd className="mt-0.5 font-semibold tabular">{result.runway.afterDate ? formatDate(result.runway.afterDate) : "Doesn't, at today's burn"}</dd>
-              <dd className="text-xs text-muted">
-                {result.runway.beforeDate
-                  ? `Instead of ${formatDate(result.runway.beforeDate)}: ${months(result.runway.afterMonths)} months, not ${months(result.runway.beforeMonths)}.`
-                  : "Today it doesn't run out."}
+              <dd className="mt-0.5 font-semibold tabular">
+                {result.runway.afterDate ? formatDate(result.runway.afterDate) : Number.isFinite(result.runway.afterMonths) ? "Over a century away" : "Doesn't, at today's burn"}
               </dd>
+              <dd className="text-xs text-muted">{beforeNote(result)}</dd>
             </div>
             <div>
               <dt className="text-xs text-muted">Default alive</dt>

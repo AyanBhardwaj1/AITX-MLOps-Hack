@@ -44,3 +44,25 @@ describe("get_hire_cost", () => {
     expect(JSON.stringify(out)).not.toMatch(/NaN|Infinity/);
   });
 });
+
+describe("get_fundraise_timeline", () => {
+  it("gives the demo's start-by date and amount from the same maths as the card, with defaults", async () => {
+    const { getFundraiseTimeline } = await import("@/lib/agent/tools");
+    const { fundraiseTimeline } = await import("@/lib/finance/fundraise");
+    const out = getFundraiseTimeline(a, {});
+    const direct = fundraiseTimeline(a.snapshot, { raiseMonths: 6, bufferMonths: 3, targetMonths: 24 });
+    expect(out.status).toBe(direct.status);
+    expect(out.startByDate).toBe(direct.startByDate);
+    expect(out.raiseCents).toBe(direct.raiseCents);
+    expect(out.assumptions).toEqual({ raiseMonths: 6, bufferMonths: 3, targetMonths: 24 });
+    expect(JSON.stringify(out)).not.toMatch(/NaN|Infinity/);
+  });
+});
+
+describe("get_hire_cost defaults", () => {
+  it("starts the hire next month by default, like the planner card and the suggested question", async () => {
+    const { getHireCost } = await import("@/lib/agent/tools");
+    expect(getHireCost(a, { monthlySalaryCents: 10_000_00 })).toEqual(getHireCost(a, { monthlySalaryCents: 10_000_00, overheadPct: 20, startMonth: 1 }));
+    expect(() => getHireCost(a, { monthlySalaryCents: 0 })).toThrow();
+  });
+});

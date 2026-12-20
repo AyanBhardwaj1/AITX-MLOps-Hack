@@ -86,8 +86,22 @@ await suite("accounts", async ({ browser, step }) => {
     assert.equal(await salaryField.getAttribute("aria-invalid"), "true");
     assert.match(await a.locator(`#${await salaryField.getAttribute("aria-describedby")}`).innerText(), /monthly salary in dollars/);
     await salaryField.fill("10,000");
+    // "20%" reads as 20; a long role name wraps rather than widening the page.
+    await hiring.getByLabel("Taxes and benefits (% of salary)").fill("20%");
+    assert.equal(await hiring.getByLabel("Taxes and benefits (% of salary)").getAttribute("aria-invalid"), null);
     await hiring.getByLabel("Starts").selectOption("0");
     await hiring.getByText("Senior engineer costs $12,000/month all in.").waitFor();
+    // The fundraising timeline: the start-by date and amount Copilot's instant answer gives; a bad
+    // assumption is tied to its field.
+    const raise = a.getByRole("region", { name: "Fundraising timeline" });
+    await raise.getByText(/^Start raising by [A-Z][a-z]{2} \d{1,2}, \d{4}, about [\d.]+ months from now\.$/).waitFor();
+    await raise.getByText(/^\$[\d,]+0,000$/).waitFor();
+    const roundField = raise.getByLabel("A round takes (months)");
+    await roundField.fill("0");
+    assert.equal(await roundField.getAttribute("aria-invalid"), "true");
+    assert.match(await a.locator(`#${await roundField.getAttribute("aria-describedby")}`).innerText(), /whole number from 1 to 18/);
+    await roundField.fill("6");
+    await raise.getByText(/^Start raising by /).waitFor();
     // Each recurring charge says how many days of runway it costs.
     const recurring = a.getByRole("region", { name: "Recurring charges" });
     await recurring.getByRole("columnheader", { name: "Runway it costs" }).waitFor();

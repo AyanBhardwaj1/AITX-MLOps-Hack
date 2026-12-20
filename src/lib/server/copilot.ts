@@ -22,6 +22,8 @@ import {
   recurringRunwayCostInput,
   hireCostInput,
   getHireCost,
+  fundraiseTimelineInput,
+  getFundraiseTimeline,
   getRecurringRunwayCost,
   changesInput,
   getChanges,
@@ -62,6 +64,7 @@ const INSTRUCTIONS = `You are Runway Copilot, a CFO assistant for an early-stage
 - Prefer the fewest, lowest-risk cuts. Never suggest cutting payroll or rent unless the user asks.
 - When asked to reach a runway target, call plan_to_target. If detected waste is not enough, say how much more must be cut per month and suggest where to look using get_financial_snapshot's category breakdown.
 - For "how long do we really have" questions, use get_runway_forecast and explain the range: it follows the last 6 months' burn trend and its noise, held real outcomes about 7-8 times in 10 in backtests, and cannot foresee one-off shocks (a lost customer, a big bill); use plan_scenario for planned changes. Mention big upcoming renewals from get_upcoming_renewals when relevant.
+- For "when should we raise" or "how much should we raise" questions, call get_fundraise_timeline and quote its dates and amount; say they assume today's burn and the assumptions it returns.
 - For "what does a hire cost us" questions, call get_hire_cost with the salary (and overhead and start month if given) and quote runwayCostText and the dates.
 - For hiring, fundraising or "are we default alive" questions, call plan_scenario (with the what-ifs) and report the verdict, break-even month and growth needed.
 - For "what changed" or "anything I should know" questions, call get_recent_changes.
@@ -178,9 +181,15 @@ export function createCopilot(
       }),
       get_hire_cost: tool({
         description:
-          "What one hire costs: monthlySalaryCents (integer cents), overheadPct (default 20) and startMonth (months from today, default 0). Returns monthlyCostCents all-in, runwayCost ({kind:\"days\",days,months,extraDays}, \"after_runout\", \"starts_burning\" or \"still_positive\"), runwayCostText (quote it as written), runway in months and the run-out date before and after (null = no end), and defaultAlive {before, after}.",
+          "What one hire costs: monthlySalaryCents (integer cents), overheadPct (default 20) and startMonth (months from today: 0 = now, default 1 = next month, as the dashboard's planner starts; say which start you used). Returns monthlyCostCents all-in, runwayCost ({kind:\"days\",days,months,extraDays}, \"over\" (more than five years), \"already_out\", \"after_runout\", \"starts_burning\" or \"still_positive\"), runwayCostText (quote it as written), runway in months and the run-out date before and after (null = no end), and defaultAlive {before, after}.",
         inputSchema: hireCostInput,
         execute: async (input) => getHireCost(a, input),
+      }),
+      get_fundraise_timeline: tool({
+        description:
+          "When to start raising, worked back from the run-out date at today's burn. Inputs (whole months, optional): raiseMonths (how long a round takes, default 6), bufferMonths (runway left when it closes, default 3), targetMonths (runway the round should buy, default 24). Returns status (not_needed: cash-flow positive; on_track; start_now: the start date has passed but a round can still close in time; too_late: cash runs out before a typical round closes), runOutDate, startByDate, closeByDate, monthsUntilStart (negative = passed), raiseCents (integer cents, rounded up to $10,000) and the assumptions used.",
+        inputSchema: fundraiseTimelineInput,
+        execute: async (input) => getFundraiseTimeline(a, input),
       }),
       get_recurring_runway_cost: tool({
         description:

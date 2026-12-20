@@ -98,3 +98,17 @@ describe("hireCost", () => {
     expect(hireCost(args)).toEqual(hireCost(args));
   });
 });
+
+describe("hireCost: edge cases from review", () => {
+  it("caps a cost beyond five years, as every other 'runway it costs' figure does", async () => {
+    const { RUNWAY_COST_CAP_DAYS } = await import("@/lib/finance/runway");
+    // $1M at $500/month: 2,000 months today; a $12k/month hire takes it to about 81.
+    const c = hireCost({ snapshot: snapshot(1_000_000_00, 500_00), history: flat, plan: { monthlySalaryCents: 10_000_00, overheadPct: 20, startMonth: 0 } });
+    expect(c.cost).toEqual({ kind: "over" });
+    expect(RUNWAY_COST_CAP_DAYS).toBeGreaterThan(0);
+  });
+  it("says the cash has already run out, rather than that it runs out before they start", () => {
+    const c = hireCost({ snapshot: snapshot(-10_00, 50_000_00), history: flat, plan: { monthlySalaryCents: 10_000_00, overheadPct: 20, startMonth: 0 } });
+    expect(c.cost).toEqual({ kind: "already_out" });
+  });
+});

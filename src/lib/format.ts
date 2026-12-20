@@ -83,10 +83,14 @@ export function percentText(rate: number, signed = false): string {
 /** The runway a hire costs, in words: "1 month and 9 days", "20 days", or why it costs none. */
 export function describeHireRunwayCost(cost: HireRunwayCost): string {
   if (cost.kind === "after_runout") return "none: the cash runs out before they'd start";
+  if (cost.kind === "already_out") return "none: the cash has already run out";
+  if (cost.kind === "over") return `over ${Math.round(RUNWAY_COST_CAP_DAYS / 365.25)} years`;
   if (cost.kind === "starts_burning") return "you'd stop being cash-flow positive";
   if (cost.kind === "still_positive") return "none: you'd still be cash-flow positive";
   if (cost.days === 0) return "less than a day";
   const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+  // Months are 30.4 days on average, so 29 or 30 days left over is all but another month.
+  if (cost.extraDays >= 29) return `about ${plural(cost.months + 1, "month")}`;
   const parts = [cost.months > 0 ? plural(cost.months, "month") : "", cost.extraDays > 0 ? plural(cost.extraDays, "day") : ""].filter(Boolean);
   return parts.join(" and ");
 }

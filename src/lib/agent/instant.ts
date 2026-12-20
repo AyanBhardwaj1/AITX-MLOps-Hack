@@ -1,11 +1,12 @@
 import { z } from "zod";
 import { burnBasis, categoryName, describeRunwayCost, formatDate, formatMoney } from "../format";
+import type { HireRunwayCost } from "../finance/hiring";
 import type { Budget } from "../finance/budgets";
 import { formatCents, formatDollars, formatSignedDollars } from "../money";
 import type { Analysis } from "../pipeline";
 import type { RunwayCost } from "../finance/runway";
 import { INSTANT_QUESTIONS, type InstantQuestion } from "./instant-questions";
-import { getHireCost, get1099Prep, getMoneyIn, getRecurringRunwayCost, getSuggestedBudgets, getUncategorised, getBudgets, getBurnBridge, getChanges, getCommitted, getPeopleSpend, getFinancialSnapshot, getForecast, getUpcomingRenewals, listFindings, planToTarget, runScenario } from "./tools";
+import { getFundraiseTimeline, getHireCost, get1099Prep, getMoneyIn, getRecurringRunwayCost, getSuggestedBudgets, getUncategorised, getBudgets, getBurnBridge, getChanges, getCommitted, getPeopleSpend, getFinancialSnapshot, getForecast, getUpcomingRenewals, listFindings, planToTarget, runScenario } from "./tools";
 
 /**
  * "Instant answers": Copilot's suggested questions answered without a language model, by calling
@@ -365,10 +366,18 @@ function committedAnswer(a: Analysis): InstantAnswer {
 /** The example the suggested question asks about: a $10,000/month salary, typical overhead, starting next month. */
 const EXAMPLE_HIRE = { monthlySalaryCents: 10_000_00, overheadPct: 20, startMonth: 1 } as const;
 
+/** The answer's first line, read as a sentence for every kind of result (not "costs none: … of runway"). */
+export function hireCostHeadline({ allIn, overheadPct, cost, costText }: { allIn: string; overheadPct: number; cost: HireRunwayCost; costText: string }): string {
+  const lead = `A $10,000/month salary with ${overheadPct}% for payroll taxes and benefits is **${allIn}** all in. Starting next month,`;
+  if (cost.kind === "days" || cost.kind === "over") return `${lead} it costs **${costText}** of runway.`;
+  if (cost.kind === "starts_burning") return `${lead} ${costText}.`;
+  return `${lead} it costs no runway: ${costText.replace(/^none: /, "")}.`;
+}
+
 function hireCostAnswer(a: Analysis): InstantAnswer {
   const h = getHireCost(a, EXAMPLE_HIRE);
   const allIn = `${formatDollars(h.monthlyCostCents)}/month`;
-  const head = `A $10,000/month salary with ${EXAMPLE_HIRE.overheadPct}% for payroll taxes and benefits is **${allIn}** all in. Starting next month, it costs **${h.runwayCostText}** of runway.`;
+  const head = hireCostHeadline({ allIn, overheadPct: EXAMPLE_HIRE.overheadPct, cost: h.runwayCost, costText: h.runwayCostText });
   const dates =
     h.runwayCost.kind === "days"
       ? `Cash runs out around **${h.zeroCashDateAfter ? formatDate(h.zeroCashDateAfter) : "no date"}** instead of ${h.zeroCashDateBefore ? formatDate(h.zeroCashDateBefore) : "no date"}.`
@@ -390,6 +399,24 @@ function hireCostAnswer(a: Analysis): InstantAnswer {
   };
 }
 
+function fundraiseAnswer(a: Analysis): InstantAnswer {
+  const t = getFundraiseTimeline(a, {});
+  const { raiseMonths, bufferMonths, targetMonths } = t.assumptions;
+  const date = (d: string | null) => (d ? formatDate(d) : "no date");
+  const amount = t.raiseCents === null ? "" : `To have ${targetMonths} months of runway when it closes, at today's burn, raise about **${formatDollars(t.raiseCents)}**.`;
+  const assumption = `This assumes a round takes about ${raiseMonths} months from first meeting to money in the bank, and that you want ${bufferMonths} months of runway left when it lands.`;
+  const lines =
+    t.status === "not_needed"
+      ? ["You're cash-flow positive at today's burn, so there's no run-out date forcing a raise. Raise when it speeds up growth, not to survive."]
+      : t.status === "on_track"
+        ? [`**Start raising by ${date(t.startByDate)}**, about ${t.monthsUntilStart!.toFixed(1)} months from now. At today's burn the cash runs out around ${date(t.runOutDate)}, so a round started then closes around ${date(t.closeByDate)}.`, assumption, amount]
+        : t.status === "start_now"
+          ? [`**Start raising now.** The start-by date (${date(t.startByDate)}) has passed. A round started today would close around ${date(t.closeByDate)}, before the cash runs out around ${date(t.runOutDate)}, but with less than ${bufferMonths} months to spare.`, assumption, amount]
+          : [`**A typical round won't close in time.** At today's burn the cash runs out around ${date(t.runOutDate)}, sooner than the ${raiseMonths} months a round usually takes. Cut burn now, and look at a bridge from existing investors.`, amount];
+  lines.push("Change the assumptions in the **fundraising timeline** on the dashboard.");
+  return { question: INSTANT_QUESTIONS.fundraise, tools: ["get_fundraise_timeline"], text: lines.filter(Boolean).join("\n\n") };
+}
+
 const ANSWERS: Record<InstantQuestion, (a: Analysis, dismissed: ReadonlySet<string>, budgets: InstantBudgets) => InstantAnswer> = {
   target_14: target14,
   pay_twice: payTwice,
@@ -407,6 +434,7 @@ const ANSWERS: Record<InstantQuestion, (a: Analysis, dismissed: ReadonlySet<stri
   uncategorised: uncategorisedAnswer,
   runway_cost: runwayCostAnswer,
   hire_cost: hireCostAnswer,
+  fundraise: fundraiseAnswer,
 };
 
 /** `dismissed`: finding ids the person said no to, never recommended. `budgets`: this data source's own (null: it has none at all). */

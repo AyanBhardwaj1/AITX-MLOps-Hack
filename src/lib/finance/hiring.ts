@@ -2,7 +2,7 @@ import { z } from "zod";
 import { AVG_DAYS_PER_MONTH } from "../dates";
 import type { Cents, IsoDate } from "../types";
 import type { MonthHistory } from "./history";
-import { runwayFrom, zeroCashDate, type Snapshot } from "./runway";
+import { RUNWAY_COST_CAP_DAYS, runwayFrom, zeroCashDate, type Snapshot } from "./runway";
 import { HORIZON_MONTHS, projectScenario } from "./scenario";
 
 /** The latest start the planner offers, in months from today. */
@@ -31,6 +31,10 @@ export function hireMonthlyCostCents(input: z.input<typeof salary>): Cents {
 export type HireRunwayCost =
   /** Runway shortened by this many days (split into whole months and the days left over). */
   | { kind: "days"; days: number; months: number; extraDays: number }
+  /** More than five years, where "runway it costs" stops counting days. */
+  | { kind: "over" }
+  /** The cash has already run out (an overdraft counted in). */
+  | { kind: "already_out" }
   /** The cash runs out before the hire would start: it doesn't change the run-out date. */
   | { kind: "after_runout" }
   /** Cash-flow positive today; with the hire, cash would start running down. */
@@ -87,8 +91,10 @@ function runwayWithHire(cashCents: Cents, netBurnCents: Cents, monthlyCostCents:
 
 function runwayCost(before: number, after: number, startMonth: number): HireRunwayCost {
   if (!Number.isFinite(before)) return Number.isFinite(after) ? { kind: "starts_burning" } : { kind: "still_positive" };
+  if (before <= 0) return { kind: "already_out" };
   if (before <= startMonth) return { kind: "after_runout" };
   const days = Math.max(0, Math.round((before - after) * AVG_DAYS_PER_MONTH));
+  if (days > RUNWAY_COST_CAP_DAYS) return { kind: "over" };
   const months = Math.floor(days / AVG_DAYS_PER_MONTH);
   return { kind: "days", days, months, extraDays: days - Math.round(months * AVG_DAYS_PER_MONTH) };
 }

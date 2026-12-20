@@ -8,6 +8,7 @@ import { detectChanges } from "../insights/changes";
 import { goalSeek, simulateSavings, stressRunway, countsTowardBurn, inBurnPeriod, runwayCostOf, type RunwayCost } from "../finance/runway";
 import { describeHireRunwayCost, describeRunwayCost, shownGainMonths } from "../format";
 import { hireCost, MAX_HIRE_START_MONTH } from "../finance/hiring";
+import { fundraiseAssumptions, fundraiseTimeline } from "../finance/fundraise";
 import type { Analysis } from "../pipeline";
 import { CATEGORIES, type Finding } from "../types";
 import { budgetStatus, runwayWithinBudgets, type Budget, suggestBudgets } from "../finance/budgets";
@@ -282,9 +283,9 @@ export function getRecurringRunwayCost(a: Analysis) {
 }
 
 export const hireCostInput = z.object({
-  monthlySalaryCents: z.number().int().min(0).max(10_000_000_00).describe("Gross monthly salary in integer cents"),
+  monthlySalaryCents: z.number().int().min(1).max(10_000_000_00).describe("Gross monthly salary in integer cents"),
   overheadPct: z.number().int().min(0).max(100).default(20).describe("Payroll taxes, benefits etc. as a whole percentage of salary (default 20)"),
-  startMonth: z.number().int().min(0).max(MAX_HIRE_START_MONTH).default(0).describe("Months from today until they start (0 = now)"),
+  startMonth: z.number().int().min(0).max(MAX_HIRE_START_MONTH).default(1).describe("Months from today until they start (0 = now; default 1 = next month, as the planner card starts)"),
 });
 /**
  * What one hire costs in runway at today's burn (as the headline runway counts it), the run-out date
@@ -305,6 +306,14 @@ export function getHireCost(a: Analysis, input: z.input<typeof hireCostInput>) {
     zeroCashDateAfter: c.runway.afterDate,
     defaultAlive: c.defaultAlive,
   };
+}
+
+export const fundraiseTimelineInput = fundraiseAssumptions;
+/** When to start raising and roughly how much, worked back from the run-out date at today's burn. */
+export function getFundraiseTimeline(a: Analysis, input: z.input<typeof fundraiseTimelineInput>) {
+  const assumptions = fundraiseTimelineInput.parse(input);
+  const t = fundraiseTimeline(a.snapshot, assumptions);
+  return { ...t, monthsUntilStart: t.monthsUntilStart === null ? null : round1(t.monthsUntilStart), assumptions };
 }
 
 export const uncategorisedInput = z.object({});
