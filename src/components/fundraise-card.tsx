@@ -52,7 +52,7 @@ export function FundraiseCard({ snapshot }: { snapshot: Snapshot }) {
               className={field}
             />
             {/* Announced when it appears: the result empties while this is wrong. */}
-            <span id={`${id}-${f.key}-error`} role="status" className="mt-1 block text-xs text-warn empty:hidden">
+            <span id={`${id}-${f.key}-error`} role="status" className="mt-1 block text-xs text-warn empty:sr-only">
               {bad.has(f.key) ? `A whole number from ${f.min} to ${f.max}.` : ""}
             </span>
           </label>
@@ -81,7 +81,9 @@ export function FundraiseCard({ snapshot }: { snapshot: Snapshot }) {
               <div>
                 <dt className="text-xs text-muted">Round closes</dt>
                 <dd className="mt-0.5 font-semibold tabular">{date(t.closeByDate)}</dd>
-                {(t.status === "too_late" || t.status === "already_out") && <dd className="text-xs text-muted">Started today: after the cash runs out.</dd>}
+                {(t.status === "too_late" || t.status === "already_out") && (
+                  <dd className="text-xs text-muted">Started today: {t.closeByDate === t.runOutDate ? "the day" : "after"} the cash runs out.</dd>
+                )}
               </div>
               <div>
                 <dt className="text-xs text-muted">Raise about</dt>

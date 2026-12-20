@@ -64,15 +64,17 @@ export function fundraiseTimeline(snapshot: Snapshot, input: FundraiseAssumption
   const monthsUntilStart = runway - a.raiseMonths - a.bufferMonths;
   // On schedule the round closes with the buffer left; started late, it closes a round's length from today.
   const closeMonths = Math.max(0, monthsUntilStart) + a.raiseMonths;
+  const startByDate = at(monthsUntilStart);
+  // A start-by date that rounds to today (or later) is still on track, never "passed".
   const status: FundraiseStatus =
-    monthsUntilStart >= 0 ? "on_track" : runway <= 0 ? "already_out" : runway > a.raiseMonths ? "start_now" : "too_late";
+    startByDate >= snapshot.asOf ? "on_track" : runway <= 0 ? "already_out" : runway > a.raiseMonths ? "start_now" : "too_late";
   // Negative when the round closes after the cash is gone (or there's an overdraft): that's owed first.
   const cashAtCloseCents = snapshot.cashCents - snapshot.netBurnCents * closeMonths;
   const neededCents = a.targetMonths * snapshot.netBurnCents - cashAtCloseCents;
   return {
     status,
     runOutDate: at(runway),
-    startByDate: at(monthsUntilStart),
+    startByDate,
     closeByDate: at(closeMonths),
     monthsUntilStart,
     raiseCents: Math.max(0, Math.ceil(Math.round(neededCents) / RAISE_ROUNDING_CENTS) * RAISE_ROUNDING_CENTS),
@@ -81,7 +83,10 @@ export function fundraiseTimeline(snapshot: Snapshot, input: FundraiseAssumption
 
 /** "today", "in about 15 days", "about 3.2 months from now": when the start-by date is, from now. */
 export function startWhen(monthsUntilStart: number): string {
-  if (monthsUntilStart >= 1) return `about ${monthsUntilStart.toFixed(1)} months from now`;
+  if (monthsUntilStart >= 1) {
+    const shown = monthsUntilStart.toFixed(1);
+    return shown === "1.0" ? "about 1 month from now" : `about ${shown} months from now`;
+  }
   const days = Math.round(monthsUntilStart * AVG_DAYS_PER_MONTH);
   return days <= 0 ? "today" : `in about ${days} day${days === 1 ? "" : "s"}`;
 }

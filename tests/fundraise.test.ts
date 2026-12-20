@@ -89,6 +89,13 @@ describe("fundraiseTimeline", () => {
     expect(t.raiseCents).toBe(24 * 50_000_00 + 100_000_00 + 6 * 50_000_00);
   });
 
+  it("treats a start-by date that rounds to today as on track", () => {
+    // $449,500 at $50k/month: 8.99 months, so the start-by date is a few hours ago: still today.
+    const t = fundraiseTimeline(snapshot(449_500_00, 50_000_00), DEFAULTS);
+    expect(t.startByDate).toBe(ASOF);
+    expect(t.status).toBe("on_track");
+  });
+
   it("treats a start-by date of today as on track, not passed", () => {
     // $450k at $50k/month: 9 months, exactly the round plus the buffer.
     const t = fundraiseTimeline(snapshot(450_000_00, 50_000_00), DEFAULTS);
@@ -104,5 +111,6 @@ describe("startWhen", () => {
     expect(startWhen(0.02)).toBe("in about 1 day");
     expect(startWhen(0.5)).toBe("in about 15 days");
     expect(startWhen(3.24)).toBe("about 3.2 months from now");
+    expect(startWhen(1.02)).toBe("about 1 month from now");
   });
 });

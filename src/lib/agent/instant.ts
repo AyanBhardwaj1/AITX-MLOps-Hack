@@ -383,7 +383,9 @@ function hireCostAnswer(a: Analysis): InstantAnswer {
     h.runwayCost.kind === "days"
       ? `Cash runs out around **${h.zeroCashDateAfter ? formatDate(h.zeroCashDateAfter) : "no date"}** instead of ${h.zeroCashDateBefore ? formatDate(h.zeroCashDateBefore) : "no date"}.`
       : h.runwayCost.kind === "over"
-        ? `Cash runs out around **${h.zeroCashDateAfter ? formatDate(h.zeroCashDateAfter) : "no date"}**, instead of more than five years from now.`
+        ? h.zeroCashDateAfter
+          ? `Cash runs out around **${formatDate(h.zeroCashDateAfter)}**, instead of more than five years from now.`
+          : "Cash still lasts more than a century at today's burn."
         : h.runwayCost.kind === "already_out"
           ? "At today's burn the cash has already run out."
           : h.runwayCost.kind === "starts_burning"
