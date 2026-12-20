@@ -49,8 +49,9 @@ describe("fundraiseTimeline", () => {
     const t = fundraiseTimeline(snapshot(400_000_00, 100_000_00), DEFAULTS);
     expect(t.status).toBe("too_late");
     expect(t.runOutDate).toBe(at(4));
-    // Starting now, it would close at month 6: two months after the cash is gone, so all 24 months to raise.
-    expect(t.raiseCents).toBe(2_400_000_00);
+    // Starting now, it would close at month 6, two months ($200k) after the cash is gone: that gap is
+    // owed before the 24 months start.
+    expect(t.raiseCents).toBe(2_600_000_00);
   });
 
   it("has no deadline when the company is cash-flow positive", () => {
@@ -70,5 +71,38 @@ describe("fundraiseTimeline", () => {
 
   it("is deterministic", () => {
     expect(fundraiseTimeline(snapshot(987_654_32, 61_234_56), DEFAULTS)).toEqual(fundraiseTimeline(snapshot(987_654_32, 61_234_56), DEFAULTS));
+  });
+
+  it("doesn't overflow, or advise a raise in another century, when the runway is decades long", () => {
+    const cases: [number, number][] = [[10_000_000_00, 1_00], [1_000_000_00, 1], [1_000_000_00, 500_00]];
+    for (const [cash, burn] of cases) {
+      const t = fundraiseTimeline(snapshot(cash, burn), DEFAULTS);
+      expect(t.status).toBe("far_off");
+      expect(t).toMatchObject({ startByDate: null, closeByDate: null, raiseCents: null });
+    }
+  });
+
+  it("counts an overdraft in what to raise, and says the cash has already run out", () => {
+    // −$100k at $50k/month: out already. A round started now closes in 6 months: $100k + $300k owed first.
+    const t = fundraiseTimeline(snapshot(-100_000_00, 50_000_00), DEFAULTS);
+    expect(t.status).toBe("already_out");
+    expect(t.raiseCents).toBe(24 * 50_000_00 + 100_000_00 + 6 * 50_000_00);
+  });
+
+  it("treats a start-by date of today as on track, not passed", () => {
+    // $450k at $50k/month: 9 months, exactly the round plus the buffer.
+    const t = fundraiseTimeline(snapshot(450_000_00, 50_000_00), DEFAULTS);
+    expect(t.status).toBe("on_track");
+    expect(t.startByDate).toBe(ASOF);
+  });
+});
+
+describe("startWhen", () => {
+  it("says when to start in words a founder reads at a glance", async () => {
+    const { startWhen } = await import("@/lib/finance/fundraise");
+    expect(startWhen(0)).toBe("today");
+    expect(startWhen(0.02)).toBe("in about 1 day");
+    expect(startWhen(0.5)).toBe("in about 15 days");
+    expect(startWhen(3.24)).toBe("about 3.2 months from now");
   });
 });

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { burnBasis, categoryName, describeRunwayCost, formatDate, formatMoney } from "../format";
 import type { HireRunwayCost } from "../finance/hiring";
+import { startWhen } from "../finance/fundraise";
 import type { Budget } from "../finance/budgets";
 import { formatCents, formatDollars, formatSignedDollars } from "../money";
 import type { Analysis } from "../pipeline";
@@ -381,7 +382,11 @@ function hireCostAnswer(a: Analysis): InstantAnswer {
   const dates =
     h.runwayCost.kind === "days"
       ? `Cash runs out around **${h.zeroCashDateAfter ? formatDate(h.zeroCashDateAfter) : "no date"}** instead of ${h.zeroCashDateBefore ? formatDate(h.zeroCashDateBefore) : "no date"}.`
-      : h.runwayCost.kind === "starts_burning"
+      : h.runwayCost.kind === "over"
+        ? `Cash runs out around **${h.zeroCashDateAfter ? formatDate(h.zeroCashDateAfter) : "no date"}**, instead of more than five years from now.`
+        : h.runwayCost.kind === "already_out"
+          ? "At today's burn the cash has already run out."
+          : h.runwayCost.kind === "starts_burning"
         ? `With them, cash would start running down and run out around **${h.zeroCashDateAfter ? formatDate(h.zeroCashDateAfter) : "no date"}**.`
         : "";
   const alive =
@@ -408,11 +413,15 @@ function fundraiseAnswer(a: Analysis): InstantAnswer {
   const lines =
     t.status === "not_needed"
       ? ["You're cash-flow positive at today's burn, so there's no run-out date forcing a raise. Raise when it speeds up growth, not to survive."]
-      : t.status === "on_track"
-        ? [`**Start raising by ${date(t.startByDate)}**, about ${t.monthsUntilStart!.toFixed(1)} months from now. At today's burn the cash runs out around ${date(t.runOutDate)}, so a round started then closes around ${date(t.closeByDate)}.`, assumption, amount]
-        : t.status === "start_now"
-          ? [`**Start raising now.** The start-by date (${date(t.startByDate)}) has passed. A round started today would close around ${date(t.closeByDate)}, before the cash runs out around ${date(t.runOutDate)}, but with less than ${bufferMonths} months to spare.`, assumption, amount]
-          : [`**A typical round won't close in time.** At today's burn the cash runs out around ${date(t.runOutDate)}, sooner than the ${raiseMonths} months a round usually takes. Cut burn now, and look at a bridge from existing investors.`, amount];
+      : t.status === "far_off"
+        ? ["At today's burn the cash lasts more than five years, so there's no raise to plan for survival. Raise when it speeds up growth."]
+        : t.status === "on_track"
+          ? [`**Start raising by ${date(t.startByDate)}**, ${startWhen(t.monthsUntilStart!)}. At today's burn the cash runs out around ${date(t.runOutDate)}, so a round started then closes around ${date(t.closeByDate)}.`, assumption, amount]
+          : t.status === "start_now"
+            ? [`**Start raising now.** The start-by date (${date(t.startByDate)}) has passed. A round started today would close around ${date(t.closeByDate)}, before the cash runs out around ${date(t.runOutDate)}, but with less than ${bufferMonths} months to spare.`, assumption, amount]
+            : t.status === "already_out"
+              ? ["**The cash has already run out** at today's burn. Cut burn now and talk to existing investors about a bridge: a new round takes months.", amount]
+              : [`**A typical round won't close in time.** At today's burn the cash runs out around ${date(t.runOutDate)}, before a round started today would usually close (about ${raiseMonths} months). Cut burn now, and look at a bridge from existing investors.`, amount];
   lines.push("Change the assumptions in the **fundraising timeline** on the dashboard.");
   return { question: INSTANT_QUESTIONS.fundraise, tools: ["get_fundraise_timeline"], text: lines.filter(Boolean).join("\n\n") };
 }

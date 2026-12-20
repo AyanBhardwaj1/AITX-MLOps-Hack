@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useMemo, useState } from "react";
-import { DEFAULT_BUFFER_MONTHS, DEFAULT_RAISE_MONTHS, DEFAULT_TARGET_MONTHS, fundraiseAssumptions, fundraiseTimeline } from "@/lib/finance/fundraise";
+import { DEFAULT_BUFFER_MONTHS, DEFAULT_RAISE_MONTHS, DEFAULT_TARGET_MONTHS, fundraiseAssumptions, fundraiseTimeline, startWhen } from "@/lib/finance/fundraise";
 import type { Snapshot } from "@/lib/finance/runway";
 import { formatDate } from "@/lib/format";
 import { formatDollars } from "@/lib/money";
@@ -51,26 +51,27 @@ export function FundraiseCard({ snapshot }: { snapshot: Snapshot }) {
               aria-describedby={bad.has(f.key) ? `${id}-${f.key}-error` : undefined}
               className={field}
             />
-            {bad.has(f.key) && (
-              <span id={`${id}-${f.key}-error`} className="mt-1 block text-xs text-warn">
-                A whole number from {f.min} to {f.max}.
-              </span>
-            )}
+            {/* Announced when it appears: the result empties while this is wrong. */}
+            <span id={`${id}-${f.key}-error`} role="status" className="mt-1 block text-xs text-warn empty:hidden">
+              {bad.has(f.key) ? `A whole number from ${f.min} to ${f.max}.` : ""}
+            </span>
           </label>
         ))}
       </form>
-      <div className="px-5 pb-4 pt-3 text-sm" role="status" aria-live="polite">
+      <div className="px-5 pb-4 pt-3 text-sm">
         {t?.status === "not_needed" && <p>You&apos;re cash-flow positive at today&apos;s burn: no run-out date forces a raise.</p>}
-        {t && t.status !== "not_needed" && (
+        {t?.status === "far_off" && <p>At today&apos;s burn the cash lasts more than five years: no raise to plan for survival.</p>}
+        {t && t.status !== "not_needed" && t.status !== "far_off" && (
           <>
             <p className={t.status === "on_track" ? "" : "font-medium text-warn"}>
               {t.status === "on_track" && (
                 <>
-                  Start raising by <span className="font-semibold">{date(t.startByDate)}</span>, about {t.monthsUntilStart!.toFixed(1)} months from now.
+                  Start raising by <span className="font-semibold">{date(t.startByDate)}</span>, {startWhen(t.monthsUntilStart!)}.
                 </>
               )}
               {t.status === "start_now" && <>Start raising now: the start-by date ({date(t.startByDate)}) has passed, but a round started today can still close in time.</>}
               {t.status === "too_late" && <>A typical round won&apos;t close before the cash runs out. Cut burn now, and look at a bridge from existing investors.</>}
+              {t.status === "already_out" && <>The cash has already run out at today&apos;s burn. Cut burn now and talk to existing investors about a bridge.</>}
             </p>
             <dl className="mt-3 grid gap-3 sm:grid-cols-3">
               <div>
@@ -80,11 +81,15 @@ export function FundraiseCard({ snapshot }: { snapshot: Snapshot }) {
               <div>
                 <dt className="text-xs text-muted">Round closes</dt>
                 <dd className="mt-0.5 font-semibold tabular">{date(t.closeByDate)}</dd>
+                {(t.status === "too_late" || t.status === "already_out") && <dd className="text-xs text-muted">Started today: after the cash runs out.</dd>}
               </div>
               <div>
                 <dt className="text-xs text-muted">Raise about</dt>
                 <dd className="mt-0.5 font-semibold tabular">{t.raiseCents === null ? "—" : formatDollars(t.raiseCents)}</dd>
-                <dd className="text-xs text-muted">For {parsed.success ? parsed.data.targetMonths : DEFAULT_TARGET_MONTHS} months of runway at today&apos;s burn.</dd>
+                <dd className="text-xs text-muted">
+                  For {parsed.success ? parsed.data.targetMonths : DEFAULT_TARGET_MONTHS} months of runway at today&apos;s burn
+                  {t.status === "too_late" || t.status === "already_out" ? ", after what's owed until it closes" : ""}.
+                </dd>
               </div>
             </dl>
           </>
