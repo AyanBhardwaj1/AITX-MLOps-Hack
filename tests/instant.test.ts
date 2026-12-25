@@ -250,3 +250,43 @@ describe("the runway-target answer when nothing burns", () => {
     expect(text).not.toMatch(/-\$0\b/);
   });
 });
+
+describe("the hire-cost answer", () => {
+  it("prices a $10,000/month hire with overhead, starting next month, from the planner's numbers", async () => {
+    const { getHireCost } = await import("@/lib/agent/tools");
+    const ans = instantAnswer(a, "hire_cost");
+    const out = getHireCost(a, { monthlySalaryCents: 10_000_00, overheadPct: 20, startMonth: 1 });
+    expect(ans.tools).toEqual(["get_hire_cost"]);
+    expect(ans.text).toContain("$12,000/month");
+    expect(ans.text).toContain(out.runwayCostText);
+    expect(ans.text).toMatch(/default alive/i);
+    expect(ans.text).toMatch(/hiring planner/i);
+    expect(ans.text).not.toMatch(/NaN|undefined|Infinity/);
+  });
+});
+
+describe("the fundraising answer", () => {
+  it("names the start-by date and the amount, from the timeline's own numbers", async () => {
+    const { getFundraiseTimeline } = await import("@/lib/agent/tools");
+    const { formatDate } = await import("@/lib/format");
+    const ans = instantAnswer(a, "fundraise");
+    const t = getFundraiseTimeline(a, {});
+    expect(ans.tools).toEqual(["get_fundraise_timeline"]);
+    if (t.startByDate) expect(ans.text).toContain(formatDate(t.startByDate));
+    if (t.raiseCents !== null) expect(ans.text).toContain(formatDollars(t.raiseCents));
+    expect(ans.text).toMatch(/6 months/);
+    expect(ans.text).toMatch(/fundraising timeline/i);
+    expect(ans.text).not.toMatch(/NaN|undefined|Infinity/);
+  });
+});
+
+describe("the hire-cost answer's headline, for every kind of result", () => {
+  it("reads as a sentence when the cost isn't a number of days", async () => {
+    const { hireCostHeadline } = await import("@/lib/agent/instant");
+    const base = { allIn: "$12,000/month", overheadPct: 20 };
+    expect(hireCostHeadline({ ...base, cost: { kind: "starts_burning" }, costText: "you'd stop being cash-flow positive" })).toMatch(/you'd stop being cash-flow positive\.$/);
+    expect(hireCostHeadline({ ...base, cost: { kind: "after_runout" }, costText: "none: the cash runs out before they'd start" })).not.toMatch(/of runway/);
+    expect(hireCostHeadline({ ...base, cost: { kind: "still_positive" }, costText: "none: you'd still be cash-flow positive" })).not.toMatch(/costs \*\*none/);
+    expect(hireCostHeadline({ ...base, cost: { kind: "days", days: 39, months: 1, extraDays: 9 }, costText: "1 month and 9 days" })).toContain("it costs **1 month and 9 days** of runway");
+  });
+});

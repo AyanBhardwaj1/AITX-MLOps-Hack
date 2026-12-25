@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased: Hiring planner and fundraising timeline
+
+- **When do we need to start raising?** A new card under Plans, also on the demo. It works back
+  from the run-out date at today's burn to the date to start raising, so a round (6 months to start
+  with) closes with runway still left (3 months), and says roughly how much to raise for 24 months
+  of runway. Past the start date it says to start now, and when the cash runs out sooner than a
+  round takes, to cut burn and look at a bridge. Copilot answers "When do we need to start
+  fundraising?" without AI, and has a get_fundraise_timeline tool.
+
+- **What does this hire cost?** A new card under Plans, also on the demo: enter a role, a monthly
+  salary, taxes and benefits (20% to start with) and a start month. It shows the runway the hire
+  costs in months and days at today's burn, the new date the cash runs out, and whether you're
+  still default alive on your revenue trend. The maths is the same as "runway it costs" and the
+  Plan ahead projection, in integer cents, with no AI in it.
+- **Copilot** answers "What would a $10,000/month hire cost us?" without AI, and with AI on it can
+  price any salary and start date (a new get_hire_cost tool).
+
 ## 2026-11-07: Steadier at scale, kinder to keyboards
 
 ### Fixed

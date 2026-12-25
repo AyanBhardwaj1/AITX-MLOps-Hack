@@ -1,11 +1,13 @@
 import { z } from "zod";
 import { burnBasis, categoryName, describeRunwayCost, formatDate, formatMoney } from "../format";
+import type { HireRunwayCost } from "../finance/hiring";
+import { startWhen } from "../finance/fundraise";
 import type { Budget } from "../finance/budgets";
 import { formatCents, formatDollars, formatSignedDollars } from "../money";
 import type { Analysis } from "../pipeline";
 import type { RunwayCost } from "../finance/runway";
 import { INSTANT_QUESTIONS, type InstantQuestion } from "./instant-questions";
-import { get1099Prep, getMoneyIn, getRecurringRunwayCost, getSuggestedBudgets, getUncategorised, getBudgets, getBurnBridge, getChanges, getCommitted, getPeopleSpend, getFinancialSnapshot, getForecast, getUpcomingRenewals, listFindings, planToTarget, runScenario } from "./tools";
+import { getFundraiseTimeline, getHireCost, get1099Prep, getMoneyIn, getRecurringRunwayCost, getSuggestedBudgets, getUncategorised, getBudgets, getBurnBridge, getChanges, getCommitted, getPeopleSpend, getFinancialSnapshot, getForecast, getUpcomingRenewals, listFindings, planToTarget, runScenario } from "./tools";
 
 /**
  * "Instant answers": Copilot's suggested questions answered without a language model, by calling
@@ -362,6 +364,70 @@ function committedAnswer(a: Analysis): InstantAnswer {
   };
 }
 
+/** The example the suggested question asks about: a $10,000/month salary, typical overhead, starting next month. */
+const EXAMPLE_HIRE = { monthlySalaryCents: 10_000_00, overheadPct: 20, startMonth: 1 } as const;
+
+/** The answer's first line, read as a sentence for every kind of result (not "costs none: … of runway"). */
+export function hireCostHeadline({ allIn, overheadPct, cost, costText }: { allIn: string; overheadPct: number; cost: HireRunwayCost; costText: string }): string {
+  const lead = `A $10,000/month salary with ${overheadPct}% for payroll taxes and benefits is **${allIn}** all in. Starting next month,`;
+  if (cost.kind === "days" || cost.kind === "over") return `${lead} it costs **${costText}** of runway.`;
+  if (cost.kind === "starts_burning") return `${lead} ${costText}.`;
+  return `${lead} it costs no runway: ${costText.replace(/^none: /, "")}.`;
+}
+
+function hireCostAnswer(a: Analysis): InstantAnswer {
+  const h = getHireCost(a, EXAMPLE_HIRE);
+  const allIn = `${formatDollars(h.monthlyCostCents)}/month`;
+  const head = hireCostHeadline({ allIn, overheadPct: EXAMPLE_HIRE.overheadPct, cost: h.runwayCost, costText: h.runwayCostText });
+  const dates =
+    h.runwayCost.kind === "days"
+      ? `Cash runs out around **${h.zeroCashDateAfter ? formatDate(h.zeroCashDateAfter) : "no date"}** instead of ${h.zeroCashDateBefore ? formatDate(h.zeroCashDateBefore) : "no date"}.`
+      : h.runwayCost.kind === "over"
+        ? h.zeroCashDateAfter
+          ? `Cash runs out around **${formatDate(h.zeroCashDateAfter)}**, instead of more than five years from now.`
+          : "Cash still lasts more than a century at today's burn."
+        : h.runwayCost.kind === "already_out"
+          ? "At today's burn the cash has already run out."
+          : h.runwayCost.kind === "starts_burning"
+        ? `With them, cash would start running down and run out around **${h.zeroCashDateAfter ? formatDate(h.zeroCashDateAfter) : "no date"}**.`
+        : "";
+  const alive =
+    h.defaultAlive.before === h.defaultAlive.after
+      ? h.defaultAlive.after
+        ? "You'd still be **default alive**: on the revenue trend, you reach profitability before the cash runs out."
+        : "You're **not default alive** either way: on the revenue trend, the cash runs out before profitability."
+      : h.defaultAlive.after
+        ? "With them you'd become **default alive**."
+        : "**This hire would end default alive**: on the revenue trend, the cash would run out before profitability.";
+  return {
+    question: INSTANT_QUESTIONS.hire_cost,
+    tools: ["get_hire_cost"],
+    text: [head, dates, alive, "Try your own role, salary and start date in the **hiring planner** on the dashboard."].filter(Boolean).join("\n\n"),
+  };
+}
+
+function fundraiseAnswer(a: Analysis): InstantAnswer {
+  const t = getFundraiseTimeline(a, {});
+  const { raiseMonths, bufferMonths, targetMonths } = t.assumptions;
+  const date = (d: string | null) => (d ? formatDate(d) : "no date");
+  const amount = t.raiseCents === null ? "" : `To have ${targetMonths} months of runway when it closes, at today's burn, raise about **${formatDollars(t.raiseCents)}**.`;
+  const assumption = `This assumes a round takes about ${raiseMonths} months from first meeting to money in the bank, and that you want ${bufferMonths} months of runway left when it lands.`;
+  const lines =
+    t.status === "not_needed"
+      ? ["You're cash-flow positive at today's burn, so there's no run-out date forcing a raise. Raise when it speeds up growth, not to survive."]
+      : t.status === "far_off"
+        ? ["At today's burn the cash lasts more than five years, so there's no raise to plan for survival. Raise when it speeds up growth."]
+        : t.status === "on_track"
+          ? [`**Start raising by ${date(t.startByDate)}**, ${startWhen(t.monthsUntilStart!)}. At today's burn the cash runs out around ${date(t.runOutDate)}, so a round started then closes around ${date(t.closeByDate)}.`, assumption, amount]
+          : t.status === "start_now"
+            ? [`**Start raising now.** The start-by date (${date(t.startByDate)}) has passed. A round started today would close around ${date(t.closeByDate)}, before the cash runs out around ${date(t.runOutDate)}, but with less than ${bufferMonths} months to spare.`, assumption, amount]
+            : t.status === "already_out"
+              ? ["**The cash has already run out** at today's burn. Cut burn now and talk to existing investors about a bridge: a new round takes months.", amount]
+              : [`**A typical round won't close in time.** At today's burn the cash runs out around ${date(t.runOutDate)}, before a round started today would usually close (about ${raiseMonths} months). Cut burn now, and look at a bridge from existing investors.`, amount];
+  lines.push("Change the assumptions in the **fundraising timeline** on the dashboard.");
+  return { question: INSTANT_QUESTIONS.fundraise, tools: ["get_fundraise_timeline"], text: lines.filter(Boolean).join("\n\n") };
+}
+
 const ANSWERS: Record<InstantQuestion, (a: Analysis, dismissed: ReadonlySet<string>, budgets: InstantBudgets) => InstantAnswer> = {
   target_14: target14,
   pay_twice: payTwice,
@@ -378,6 +444,8 @@ const ANSWERS: Record<InstantQuestion, (a: Analysis, dismissed: ReadonlySet<stri
   suggest_budgets: suggestBudgetsAnswer,
   uncategorised: uncategorisedAnswer,
   runway_cost: runwayCostAnswer,
+  hire_cost: hireCostAnswer,
+  fundraise: fundraiseAnswer,
 };
 
 /** `dismissed`: finding ids the person said no to, never recommended. `budgets`: this data source's own (null: it has none at all). */

@@ -49,6 +49,8 @@ import { VendorHistoryPanel } from "./vendor-history-panel";
 import type { VendorHistory } from "@/lib/finance/vendor-history";
 import type { RunwayPoint } from "@/lib/finance/runway-history";
 import { ScenarioPlanner } from "./scenario-planner";
+import { HireCostCard } from "./hire-cost-card";
+import { FundraiseCard } from "./fundraise-card";
 import type { ScenarioPlan } from "@/lib/finance/scenario-link";
 import { ShareLinksPanel } from "./share-links-panel";
 import { ThisWeekCard } from "./this-week-card";
@@ -441,6 +443,8 @@ export function Dashboard({ data, notice }: { data: DashboardData; notice?: stri
           burn={{ grossBurnCents: data.snapshot.grossBurnCents, netBurnCents: data.snapshot.netBurnCents, burnPeriod: data.snapshot.burnPeriod, burnMonths: data.snapshot.burnMonths }}
           initial={data.scenario}
         />
+        <HireCostCard snapshot={data.snapshot} history={data.history} />
+        <FundraiseCard snapshot={data.snapshot} />
 
         <div id="section-investors" className="scroll-mt-4" />
         <InvestorUpdateCard mode={data.mode} />
